@@ -1,0 +1,16 @@
+# secrets
+.env
+
+# large or regenerable data
+data/raw/*.csv
+data/raw/natural_earth/*.zip
+data/processed/geocode_cache.jsonl
+data/processed/transactions_xy.csv
+
+# QGIS / Python temp
+*.qgz~
+*.qgs~
+*.gpkg-wal
+*.gpkg-shm
+__pycache__/
+output/web/_tmp/

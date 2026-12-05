@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MRT proximity and HDB prices</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
+<style>
+/* VOICE: graphics-desk explainer, calm and factual; the finding leads.
+   IDEA: a metro map: MRT line colours carry the city, prices sit on top as a hex grid.
+   PICTURE: full-screen map with 500 m hexagons, blocks with popups when zoomed in.
+   COLOUR and TYPE: white panel, ink #14181f, Viridis for price, official MRT line colours; Figtree.
+   LAYOUT: map fills the screen, panel docks left on desktop and becomes a bottom sheet on phones. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#12161c);--ink:light-dark(#14181f,#eef1f4);--muted:light-dark(#5b6470,#a7b0bb);--line:light-dark(#e3e6ea,#2a313a);--bar:#3b528b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 Figtree,"Segoe UI",system-ui,sans-serif;overflow:hidden}
+#map{position:absolute;inset:0}
+.panel{position:absolute;z-index:2;top:16px;left:16px;bottom:16px;width:380px;background:var(--bg);border-radius:14px;box-shadow:0 6px 30px rgba(0,0,0,.18);display:flex;flex-direction:column;overflow:hidden}
+.scrollbox{overflow-y:auto;padding:20px 22px 18px}
+h1{font-size:25px;line-height:1.12;font-weight:800;margin:0 0 8px;text-wrap:balance}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+h2{font-size:14px;font-weight:800;margin:18px 0 8px}
+.rows{display:grid;gap:7px}
+.row{display:grid;grid-template-columns:86px 1fr 52px;align-items:center;gap:8px;font-size:13.5px}
+.track{height:14px;background:var(--line);border-radius:4px;position:relative}
+.fill{position:absolute;left:0;top:0;bottom:0;background:var(--bar);border-radius:4px}
+.ci{position:absolute;top:5px;height:4px;border-left:1.5px solid var(--ink);border-right:1.5px solid var(--ink);border-top:1.5px solid var(--ink);opacity:.55}
+.val{text-align:right;font-weight:800;white-space:nowrap}
+.note{font-size:13px;color:var(--muted);margin:8px 0 0}
+.legend{display:grid;grid-template-columns:repeat(5,1fr);gap:2px;margin-top:4px}
+.legend span{height:12px}
+.lab{display:grid;grid-template-columns:repeat(5,1fr);font-size:12.5px;color:var(--muted);margin-top:3px}
+.lines{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:13px;margin-top:6px}
+.lines i{display:inline-block;width:18px;height:4px;border-radius:2px;vertical-align:middle;margin-right:5px}
+.toggles{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.toggles label{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:999px;padding:8px 12px;min-height:40px;cursor:pointer;font-size:14px}
+.toggles input{width:16px;height:16px;accent-color:var(--bar)}
+.search{display:flex;gap:6px;margin-top:4px}
+.search input{flex:1;font:16px Figtree,system-ui,sans-serif;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+.search input:focus,.toggles label:focus-within{outline:2px solid var(--bar);outline-offset:1px}
+.foot{font-size:12px;color:var(--muted);border-top:1px solid var(--line);padding:10px 22px;line-height:1.45}
+.foot a{color:inherit}
+.status{position:absolute;z-index:3;right:56px;top:12px;background:var(--bg);color:var(--muted);font-size:12.5px;padding:6px 10px;border-radius:8px;box-shadow:0 2px 10px rgba(0,0,0,.12)}
+.maplibregl-popup-content{font:14px/1.45 Figtree,"Segoe UI",sans-serif;color:#14181f;border-radius:10px;padding:12px 14px;min-width:230px}
+.pp h3{margin:0 0 2px;font-size:15px;font-weight:800}
+.pp .k{color:#5b6470;font-size:12.5px;margin-bottom:8px}
+.pp table{border-collapse:collapse;width:100%;font-size:13px}
+.pp td{padding:2px 0}.pp td:last-child{text-align:right;font-weight:600;white-space:nowrap;padding-left:10px}
+.pp .big{font-size:20px;font-weight:800}
+@media(max-width:700px){
+ .panel{top:auto;left:8px;right:8px;bottom:8px;width:auto;max-height:46vh;overflow-y:auto;display:block}
+ .scrollbox{overflow:visible}.foot{padding:10px 16px}
+ h1{font-size:20px}.scrollbox{padding:14px 16px}
+ .status{top:8px;right:52px}
+}
+</style>
+</head>
+<body>
+<div id="map" role="region" aria-label="Map of HDB resale prices and MRT lines in Singapore"></div>
+<aside class="panel">
+ <div class="scrollbox">
+  <h1>HDB flats within 300 m of an MRT exit sell for 18% more per m²</h1>
+  <p class="sub">Singapore HDB resale flats, Dec 2024 – Nov 2026 (51,097 sales). Compared with similar flats more than 1 km from an exit, in the same planning area, with the same flat type, remaining lease, floor and month of sale.</p>
+  <h2>Price premium per m² vs. flats &gt;1 km away</h2>
+  <div class="rows" id="rows"></div>
+  <p class="note">Each 100 m further from an exit: about −1.3% per m². Bars show the regression estimate, whiskers the 95% confidence interval.</p>
+  <h2>Median resale price per m² (SGD)</h2>
+  <div class="legend" id="legend"></div>
+  <div class="lab"><span>&lt;5,750</span><span>5,750</span><span>6,150</span><span>6,600</span><span>&gt;7,600</span></div>
+  <div class="lines" id="lines"></div>
+  <h2>Show on map</h2>
+  <div class="toggles">
+   <label><input type="checkbox" id="tHex" checked> 500 m hexagons</label>
+   <label><input type="checkbox" id="tBlk" checked> HDB blocks</label>
+   <label><input type="checkbox" id="tRail" checked> MRT / LRT lines</label>
+  </div>
+  <h2>Find a block</h2>
+  <form class="search" id="sForm"><input id="sIn" list="addr" placeholder="e.g. 406 Ang Mo Kio Ave 10" autocomplete="off" aria-label="Block address"><datalist id="addr"></datalist></form>
+  <p class="note" id="sMsg">Zoom in or search to click a block for its prices and nearest MRT exit.</p>
+ </div>
+ <div class="foot">Data: HDB, LTA, URA via data.gov.sg (Singapore Open Data Licence); geocoding OneMap (SLA); rail lines © OpenStreetMap contributors; basemap OpenFreeMap © OpenMapTiles. Straight-line distance; association, not proof of causation. Author: Djordje, Dec 2026.</div>
+</aside>
+<div class="status" id="status">Loading map…</div>
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script>
+{
+const D = /*__DATA__*/null;
+const BRK = [5750, 6150, 6600, 7600];
+const COL = ['#fde725', '#5ec962', '#21918c', '#3b528b', '#440154'];
+const LINES = {EWL:['#009645','East-West'],NSL:['#dc241f','North-South'],NEL:['#9016b2','North East'],CCL:['#fa9e0d','Circle'],DTL:['#0354a6','Downtown'],TEL:['#9d5b25','Thomson-East Coast']};
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = n => Number(n).toLocaleString('en-US');
+const status = document.getElementById('status');
+
+// Side panel: premium bars, legend, line key, address list
+const maxP = 22;
+document.getElementById('rows').innerHTML = D.premium.map(p =>
+  `<div class="row"><span>${esc(p.band.replace('-', '–'))}</span><div class="track"><div class="fill" style="width:${p.pct / maxP * 100}%"></div><div class="ci" style="left:${p.lo / maxP * 100}%;width:${(p.hi - p.lo) / maxP * 100}%"></div></div><span class="val">+${p.pct}%</span></div>`).join('') +
+  `<div class="row"><span>&gt;1,000 m</span><div class="track"></div><span class="val" style="color:var(--muted)">0%</span></div>`;
+document.getElementById('legend').innerHTML = COL.map(c => `<span style="background:${c}"></span>`).join('');
+document.getElementById('lines').innerHTML = Object.values(LINES).map(([c, n]) => `<span><i style="background:${c}"></i>${esc(n)}</span>`).join('') +
+  `<span><i style="background:repeating-linear-gradient(90deg,#777 0 5px,transparent 5px 8px)"></i>LRT</span>`;
+const byAddr = new Map(D.blocks.features.map(f => [f.properties.a.toUpperCase(), f]));
+document.getElementById('addr').innerHTML = D.blocks.features.map(f => `<option value="${esc(f.properties.a)}">`).join('');
+
+const colorExpr = prop => ['step', ['get', prop], COL[0], BRK[0], COL[1], BRK[1], COL[2], BRK[2], COL[3], BRK[3], COL[4]];
+const FALLBACK = {version: 8, sources: {land: {type: 'geojson', data: D.land}},
+  layers: [{id: 'water', type: 'background', paint: {'background-color': '#d8e4eb'}},
+           {id: 'land', type: 'fill', source: 'land', paint: {'fill-color': '#ecece8', 'fill-outline-color': '#c5c5c0'}}]};
+
+async function getStyle() {
+  try {
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 5000);
+    const r = await fetch('https://tiles.openfreemap.org/styles/positron', {signal: ctl.signal});
+    clearTimeout(t); if (!r.ok) throw new Error(r.status);
+    return [await r.json(), true];
+  } catch (e) { return [FALLBACK, false]; }
+}
+
+function addData(map, online) {
+  const before = online ? (map.getStyle().layers.find(l => l.type === 'symbol') || {}).id : undefined;
+  map.addSource('hex', {type: 'geojson', data: D.hex});
+  map.addSource('mrt', {type: 'geojson', data: D.mrt});
+  map.addSource('lrt', {type: 'geojson', data: D.lrt});
+  map.addSource('st', {type: 'geojson', data: D.stations});
+  map.addSource('blk', {type: 'geojson', data: D.blocks});
+  map.addLayer({id: 'hex', type: 'fill', source: 'hex', paint: {'fill-color': colorExpr('median_psm'), 'fill-outline-color': '#ffffff',
+    'fill-opacity': ['interpolate', ['linear'], ['zoom'], 12, 0.85, 14, 0.35, 15.5, 0]}}, before);
+  map.addLayer({id: 'lrt', type: 'line', source: 'lrt', paint: {'line-color': '#777', 'line-width': 1.4, 'line-dasharray': [2, 1.5]}}, before);
+  map.addLayer({id: 'mrt', type: 'line', source: 'mrt', layout: {'line-join': 'round', 'line-cap': 'round'},
+    paint: {'line-color': ['match', ['get', 'ref'], ...Object.entries(LINES).flatMap(([k, v]) => [k, v[0]]), '#888'],
+            'line-width': ['interpolate', ['linear'], ['zoom'], 10, 2, 15, 5]}}, before);
+  map.addLayer({id: 'blk', type: 'circle', source: 'blk', minzoom: 12.5, paint: {'circle-color': colorExpr('m'),
+    'circle-radius': ['interpolate', ['linear'], ['zoom'], 12.5, 2.5, 16, 7], 'circle-stroke-color': '#fff', 'circle-stroke-width': 0.8}}, before);
+  map.addLayer({id: 'st', type: 'circle', source: 'st', paint: {'circle-color': '#fff', 'circle-stroke-color': '#14181f',
+    'circle-stroke-width': 1.5, 'circle-radius': ['interpolate', ['linear'], ['zoom'], 10, 2.5, 15, 6]}});
+  map.addLayer({id: 'stl', type: 'symbol', source: 'st', minzoom: 13, layout: {'text-field': ['get', 'station'], 'text-size': 12,
+    'text-offset': [0, 1.1], 'text-anchor': 'top', 'text-font': online ? ['Noto Sans Bold'] : ['Open Sans Bold']},
+    paint: {'text-color': '#14181f', 'text-halo-color': '#fff', 'text-halo-width': 1.5}});
+}
+
+function blockPopup(p) {
+  return `<div class="pp"><h3>${esc(p.a)}</h3><div class="k">${esc(p.p)} · mostly ${esc(p.f)}</div>
+  <div class="big">SGD ${fmt(p.m)}/m²</div><div class="k">median of ${fmt(p.n)} sale${p.n > 1 ? 's' : ''}, Dec 2024 – Nov 2026</div>
+  <table><tr><td>Median price</td><td>SGD ${fmt(p.pr)}</td></tr><tr><td>Remaining lease</td><td>${esc(p.l)} yrs</td></tr>
+  <tr><td>Nearest MRT exit</td><td>${esc(p.s)} (${esc(p.e)})</td></tr><tr><td>Distance</td><td>${fmt(p.d)} m · ${esc(p.b.replace('-', '–'))}</td></tr></table></div>`;
+}
+function hexPopup(p) {
+  return `<div class="pp"><h3>500 m hexagon</h3><div class="big">SGD ${fmt(p.median_psm)}/m²</div>
+  <div class="k">median of ${fmt(p.n_tx)} sales</div><table><tr><td>Median distance to MRT exit</td><td>${fmt(p.median_dist_mrt_m)} m</td></tr>
+  <tr><td>Median remaining lease</td><td>${esc(p.median_lease_yrs)} yrs</td></tr></table><div class="k" style="margin:6px 0 0">Zoom in to see single blocks.</div></div>`;
+}
+
+(async () => {
+  const [style, online] = await getStyle();
+  const map = new maplibregl.Map({container: 'map', style, center: [103.83, 1.355], zoom: 10.7, minZoom: 9.5, maxZoom: 17,
+    attributionControl: {compact: true, customAttribution: online ? '' : 'Land: URA MP2019'}});
+  map.addControl(new maplibregl.NavigationControl({showCompass: false}), 'top-right');
+  map.addControl(new maplibregl.ScaleControl({unit: 'metric'}), 'bottom-right');
+  const small = innerWidth <= 700;
+  map.fitBounds([[103.6, 1.24], [104.0, 1.46]], {padding: small ? {left: 10, top: 50, right: 10, bottom: innerHeight * 0.47} : {left: 420, top: 30, right: 30, bottom: 30}, animate: false});
+  map.on('load', () => {
+    addData(map, online);
+    status.textContent = online ? 'Basemap: OpenFreeMap' : 'Offline basemap (land outline)';
+    setTimeout(() => status.style.display = 'none', 3500);
+  });
+  const pop = new maplibregl.Popup({maxWidth: '300px'});
+  map.on('click', e => {
+    const b = map.queryRenderedFeatures(e.point, {layers: ['blk']}).filter(Boolean);
+    if (map.getLayer('blk') && b.length) return pop.setLngLat(b[0].geometry.coordinates).setHTML(blockPopup(b[0].properties)).addTo(map);
+    const h = map.getLayer('hex') && map.getLayoutProperty('hex', 'visibility') !== 'none' ? map.queryRenderedFeatures(e.point, {layers: ['hex']}) : [];
+    if (h.length) pop.setLngLat(e.lngLat).setHTML(hexPopup(h[0].properties)).addTo(map);
+  });
+  for (const id of ['blk', 'hex']) {
+    map.on('mouseenter', id, () => map.getCanvas().style.cursor = 'pointer');
+    map.on('mouseleave', id, () => map.getCanvas().style.cursor = '');
+  }
+  const vis = (ids, on) => ids.forEach(i => map.getLayer(i) && map.setLayoutProperty(i, 'visibility', on ? 'visible' : 'none'));
+  document.getElementById('tHex').onchange = e => vis(['hex'], e.target.checked);
+  document.getElementById('tBlk').onchange = e => vis(['blk'], e.target.checked);
+  document.getElementById('tRail').onchange = e => vis(['mrt', 'lrt', 'st', 'stl'], e.target.checked);
+  const msg = document.getElementById('sMsg');
+  const go = () => {
+    const f = byAddr.get(document.getElementById('sIn').value.trim().toUpperCase());
+    if (!f) { msg.textContent = 'No HDB block with resale sales found for that address. Pick one from the list.'; return; }
+    msg.textContent = 'Zoom in or search to click a block for its prices and nearest MRT exit.';
+    map.flyTo({center: f.geometry.coordinates, zoom: 16});
+    pop.setLngLat(f.geometry.coordinates).setHTML(blockPopup(f.properties)).addTo(map);
+  };
+  document.getElementById('sForm').onsubmit = e => { e.preventDefault(); go(); };
+  document.getElementById('sIn').onchange = go;
+})();
+}
+</script>
+</body>
+</html>

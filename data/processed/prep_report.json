@@ -1,0 +1,33 @@
+{
+  "rows_raw": 246395,
+  "window": "2024-12..2026-11",
+  "rows_in_window": 51097,
+  "missing_per_column": {},
+  "remaining_lease_fallback_used": 0,
+  "rows_dropped_invalid": 0,
+  "exact_duplicate_rows": 24,
+  "psm_outliers_flagged": 3416,
+  "rows_clean": 51097,
+  "price_psm_summary": {
+    "count": 51097.0,
+    "mean": 6976.9,
+    "std": 1765.1,
+    "min": 3117.6,
+    "25%": 5798.6,
+    "50%": 6482.8,
+    "75%": 7619.0,
+    "max": 16715.8
+  },
+  "flat_type_counts": {
+    "4 ROOM": 22180,
+    "3 ROOM": 12072,
+    "5 ROOM": 12034,
+    "EXECUTIVE": 3197,
+    "2 ROOM": 1584,
+    "1 ROOM": 16,
+    "MULTI-GENERATION": 14
+  },
+  "towns": 26,
+  "unique_addresses": 9235,
+  "addresses_in_multiple_towns": 0
+}

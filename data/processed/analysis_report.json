@@ -1,0 +1,73 @@
+{
+  "n_transactions": 51097,
+  "medians_all": {
+    "0-300 m": 7188.0,
+    "300-600 m": 6418.0,
+    "600-1000 m": 6260.0,
+    ">1000 m": 6562.0
+  },
+  "composition": [
+    {
+      "dist_band": "0-300 m",
+      "median_lease": 69.92,
+      "share_4room_plus": 0.68,
+      "median_storey": 8.0
+    },
+    {
+      "dist_band": "300-600 m",
+      "median_lease": 67.58,
+      "share_4room_plus": 0.73,
+      "median_storey": 8.0
+    },
+    {
+      "dist_band": "600-1000 m",
+      "median_lease": 70.42,
+      "share_4room_plus": 0.72,
+      "median_storey": 8.0
+    },
+    {
+      "dist_band": ">1000 m",
+      "median_lease": 86.67,
+      "share_4room_plus": 0.78,
+      "median_storey": 8.0
+    }
+  ],
+  "models": {
+    "main_bands_mrt": {
+      "n": 51097,
+      "k": 66,
+      "clusters": 9235,
+      "r2": 0.8604
+    },
+    "continuous_per_100m": {
+      "n": 51097,
+      "k": 64,
+      "clusters": 9235,
+      "r2": 0.8591
+    },
+    "bands_rail_incl_lrt": {
+      "n": 51097,
+      "k": 66,
+      "clusters": 9235,
+      "r2": 0.8489
+    },
+    "bands_no_outliers": {
+      "n": 47681,
+      "k": 66,
+      "clusters": 9111,
+      "r2": 0.7915
+    },
+    "bands_4room_only": {
+      "n": 22180,
+      "k": 59,
+      "clusters": 6017,
+      "r2": 0.9082
+    },
+    "bands_no_location_fe": {
+      "n": 51097,
+      "k": 36,
+      "clusters": 9235,
+      "r2": 0.599
+    }
+  }
+}
